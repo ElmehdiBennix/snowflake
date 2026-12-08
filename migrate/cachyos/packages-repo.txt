@@ -1,0 +1,164 @@
+# Packages available from the CachyOS/Arch repositories (core, extra, multilib,
+# cachyos). Installed by install.sh with `pacman` in a single transaction.
+# Keep one package per line. Comments and blank lines are ignored.
+
+# --- CLI, dev, DevOps ---------------------------------------------------
+bat
+btop
+eza
+fastfetch
+fzf
+gdu
+git
+github-cli
+jq
+make
+neovim
+rclone
+stow
+tealdeer          # provides the `tldr` command
+tmux
+tesseract
+yazi
+zoxide
+lazydocker
+lazygit
+nvtop
+sops
+age
+packer
+
+# --- Devices and archives ----------------------------------------------
+android-tools
+openssl
+scrcpy
+sshfs
+7zip              # replaces the old p7zip package
+unrar
+unzip
+zip
+
+# --- Shell --------------------------------------------------------------
+zsh
+
+# --- Wayland / desktop --------------------------------------------------
+adw-gtk-theme     # the package formerly called adw-gtk3
+alsa-utils        # amixer, used by the ALC1200A auto-mute workaround
+awww
+bibata-cursor-theme
+bluetui
+ddcutil
+easyeffects
+ghostty
+gnome-themes-extra
+niri
+noctalia-shell
+noto-fonts-emoji
+nwg-look
+papirus-icon-theme
+pipewire
+pipewire-alsa
+pipewire-pulse
+qpwgraph
+qt5ct
+qt5-wayland
+qt6ct
+qt6-wayland
+rtkit
+udiskie
+wiremix
+wireplumber
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+xwayland-satellite
+greetd
+greetd-tuigreet
+
+# --- Media, documents, notes -------------------------------------------
+foliate
+mpv
+swayimg
+zathura
+file-roller
+ffmpegthumbnailer
+gparted
+kdeconnect
+keepassxc
+nautilus
+ntfs-3g
+onlyoffice-bin
+sushi
+vesktop-bin
+xdg-user-dirs
+zed
+zen-browser-bin
+
+# --- Creative -----------------------------------------------------------
+davinci-resolve
+ffmpeg
+gimp
+obs-studio
+
+# --- Gaming -------------------------------------------------------------
+steam
+gamemode
+gamescope
+goverlay
+mangohud
+protonplus
+protontricks
+sunshine
+
+# --- Desktop integration / network -------------------------------------
+avahi
+bluez             # includes bluez-utils
+dbus-broker
+dconf
+gvfs
+gvfs-mtp
+gvfs-nfs
+gvfs-smb
+gnome-keyring
+modemmanager
+networkmanager
+nss-mdns          # mDNS name resolution, as NixOS nssmdns4 did
+polkit
+syncthing
+tailscale
+udisks2
+ufw               # CachyOS installs it by default; kept for non-CachyOS bases
+upower
+xdg-utils
+
+# --- Virtualisation (Docker + libvirt) ---------------------------------
+docker
+docker-compose
+libvirt
+qemu-desktop
+virt-manager
+edk2-ovmf
+swtpm
+dnsmasq
+nvidia-container-toolkit
+
+# --- Performance / power ------------------------------------------------
+# CachyOS already ships power-profiles-daemon (used by Noctalia/UPower), so the
+# NixOS tuned + tuned-ppd pair is intentionally not installed: tuned-ppd
+# conflicts with power-profiles-daemon.
+ananicy-cpp
+cachyos-ananicy-rules
+scx-scheds        # provides scx_lavd and the other sched_ext schedulers
+scx-tools         # scx_loader + scxctl, the supported way to switch schedulers
+zram-generator
+
+# --- Fonts / graphics stack --------------------------------------------
+ttf-jetbrains-mono
+ttf-jetbrains-mono-nerd
+vulkan-icd-loader
+lib32-vulkan-icd-loader
+vulkan-tools
+
+# --- Other apps ---------------------------------------------------------
+opencode

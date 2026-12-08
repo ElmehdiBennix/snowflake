@@ -1,0 +1,37 @@
+# Packages that only exist in the AUR. Installed by install.sh with the AUR
+# helper (paru by default). These build from source, so they take longer.
+
+# Themes
+colloid-icon-theme
+
+# CLI extras
+gh-dash
+speedtest-go
+
+# Desktop / apps
+bottles
+hydra-launcher-bin       # HydraLauncher
+logseq-desktop-bin
+nirimon-bin
+nirius
+stremio-linux-shell
+vicinae-bin
+spotify                  # needed by spicetify
+spicetify-cli
+
+# Gaming
+proton-ge-custom-bin
+
+# Virtualisation
+vagrant
+
+# --- CachyOS repo fallbacks --------------------------------------------
+# These normally come from the CachyOS repo (listed in packages-repo.txt).
+# If your install has the CachyOS repo disabled, paru will still find them
+# in the AUR. Uncomment only in that case.
+#davinci-resolve
+#onlyoffice-bin
+#protonplus
+#bibata-cursor-theme
+#vesktop-bin
+#zen-browser-bin
