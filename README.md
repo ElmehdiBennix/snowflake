@@ -6,6 +6,7 @@ HomeLab stack and its documentation.
 ```text
 snowflake/
 ├── nixos/          # Flake-based NixOS configuration; linked to /etc/nixos
+├── migrate/        # Export of the package set for non-NixOS (CachyOS) installs
 └── Docs/           # Current guides plus archived session logs
 ```
 
@@ -35,6 +36,22 @@ sudo nixos-rebuild switch --flake .#thinkpad
 
 The ThinkPad still needs a real `hardware-configuration.nix` generated on that
 machine before it can boot from this configuration.
+
+## CachyOS migration
+
+`migrate/cachyos/` exports the desktop package set to CachyOS/Arch names so a
+fresh install can be set up in one command:
+
+```bash
+cd migrate/cachyos
+./install.sh          # repo packages + AUR packages
+./system-setup.sh     # optional: services, groups, sysctl, zram
+```
+
+See [`migrate/cachyos/README.md`](migrate/cachyos/README.md) for what is
+installed and the Nix-to-Arch name mapping, and
+[`migrate/cachyos/POSTINSTALL.md`](migrate/cachyos/POSTINSTALL.md) for the
+verbose manual post-install guide plus a description of every package.
 
 ## HomeLab
 
