@@ -1,0 +1,74 @@
+name: homelab
+
+networks:
+  homelab:
+    driver: bridge
+
+services:
+  unsloth:
+    # Pinned to the multi-arch index digest of unsloth/unsloth:studio.
+    # Refresh with: docker buildx imagetools inspect unsloth/unsloth:studio
+    image: unsloth/unsloth@sha256:7269f9adf6fde0a251e9e84cffdee2e07e31bd6c3a625902bcbe1110c47ff9b8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000" # Unsloth Studio UI and OpenAI-compatible API
+      - "127.0.0.1:8888:8888" # JupyterLab
+    environment:
+      UNSLOTH_STUDIO_PASSWORD: ${UNSLOTH_STUDIO_PASSWORD:?set UNSLOTH_STUDIO_PASSWORD in .env}
+      JUPYTER_PASSWORD: ${JUPYTER_PASSWORD:?set JUPYTER_PASSWORD in .env}
+      UNSLOTH_STUDIO_BOOTSTRAP_TIMEOUT: "0"
+    volumes:
+      - /mnt/cold-storage/HomeLab/unsloth/workspace:/workspace
+      - /mnt/cold-storage/HomeLab/unsloth/studio:/opt/unsloth-studio
+      - /mnt/cold-storage/HomeLab/unsloth/host:/workspace/host
+      - /mnt/cold-storage/HomeLab/unsloth/huggingface:/workspace/.cache/huggingface
+    networks:
+      - homelab
+    devices:
+      - nvidia.com/gpu=all
+    ipc: host
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      stack: 67108864
+
+  comfyui:
+    # Pinned to the multi-arch index digest of ghcr.io/oxc/comfyui:latest-cu130.
+    # Refresh with: docker buildx imagetools inspect ghcr.io/oxc/comfyui:latest-cu130
+    image: ghcr.io/oxc/comfyui@sha256:df2d01404e49c8125d3fea75d7e56c6626a952306f2d1eb02355eda6df6a05eb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8188:8188"
+    volumes:
+      - /mnt/cold-storage/HomeLab/comfyui/models:/app/models
+      - /mnt/cold-storage/HomeLab/comfyui/input:/app/input
+      - /mnt/cold-storage/HomeLab/comfyui/output:/app/output
+      - /mnt/cold-storage/HomeLab/comfyui/user:/app/user
+      - /mnt/cold-storage/HomeLab/comfyui/custom_nodes:/app/custom_nodes
+    networks:
+      - homelab
+    devices:
+      - nvidia.com/gpu=all
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_HOST: 127.0.0.1
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_SECURE_COOKIE: "false"
+      WEBHOOK_URL: http://127.0.0.1:5678/
+      GENERIC_TIMEZONE: Europe/Paris
+      TZ: Europe/Paris
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+    volumes:
+      - n8n-data:/home/node/.n8n
+    networks:
+      - homelab
+
+volumes:
+  n8n-data:

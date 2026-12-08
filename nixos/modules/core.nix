@@ -20,10 +20,6 @@
   # SSD maintenance.
   services.fstrim.enable = true;
 
-  # Kernel NTFS support so Windows-formatted drives mount read-write.
-  # On this kernel NixOS also pulls in ntfs3g for the mount helper.
-  boot.supportedFilesystems = [ "ntfs" ];
-
   # Locale and timezone are shared defaults; a host can override them.
   time.timeZone = "Europe/Paris";
   i18n.defaultLocale = "en_US.UTF-8";
@@ -42,12 +38,6 @@
 
   # NetworkManager is used by the desktop, laptop, and TUI tools.
   networking.networkmanager.enable = true;
-
-  # Keyboard layout for X11-compatible clients and login/session tools.
-  services.xserver.xkb = {
-    layout = "us";
-    variant = "";
-  };
 
   # Keep the firewall explicitly enabled for the safer shared baseline.
   networking.firewall.enable = true;
@@ -96,6 +86,10 @@
     isNormalUser = true;
     description = "rambeau";
     shell = pkgs.zsh;
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+    ];
   };
 
   # Allow proprietary software such as NVIDIA, Steam, and Spotify.

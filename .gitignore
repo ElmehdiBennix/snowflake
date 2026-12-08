@@ -1,0 +1,6 @@
+# Local secrets for the HomeLab Compose stack.
+nixos/HomeLab/.env
+
+# Build output.
+result
+result-*

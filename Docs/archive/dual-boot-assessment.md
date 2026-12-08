@@ -1,3 +1,6 @@
+> **Archived — 2026-11-24.** Historical assessment; some paths and packages have
+> since changed. Kept for the boot-layout and rollback notes.
+
 # Dual-boot assessment — 2026-11-20
 
 ## Rating

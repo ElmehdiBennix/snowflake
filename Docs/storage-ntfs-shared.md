@@ -1,33 +1,34 @@
 # Shared NTFS storage (games + bulk data)
 
-This machine has two NTFS drives shared with Windows:
+The desktop has two NTFS drives shared with Windows:
 
 | Mount | Device | UUID | Purpose |
 | --- | --- | --- | --- |
 | `/mnt/external-storage` | `/dev/sdb1` | `A810C8EA10C8C114` | 1.8 TB USB SSD, label `External Storage`, Steam/game storage |
-| `/mnt/cold-storage` | `/dev/sda1` | `78E2938CE2934CEE` | 1 TB HDD, label `Cold Storage`, bulk data |
+| `/mnt/cold-storage` | `/dev/sda1` | `78E2938CE2934CEE` | 1 TB HDD, label `Cold Storage`, bulk data and HomeLab |
 
-The mount definitions live in `nixos/hosts/desktop/default.nix`. Mount points
-are named after the Windows volume labels (`External Storage`, `Cold Storage`)
-so it is obvious which drive is which.
+Mount points are named after the Windows volume labels (`External Storage`,
+`Cold Storage`) so it is obvious which drive is which.
+
+Mount definitions live in `nixos/hosts/desktop/storage.nix`. That file also
+declares the `/mnt/cold-storage/HomeLab` directories used by Docker Compose.
 
 ## Why `ntfs3` and not `ntfs-3g`
 
 Linux has two NTFS implementations:
 
 - **`ntfs3`** — the in-kernel driver. Fast, read-write, used by these mounts.
-- **`ntfs-3g`** — the older FUSE driver. Slower, but it also ships `mkntfs`,
+- **`ntfs-3g`** — the older FUSE driver. Slower, but it ships `mkntfs`,
   `ntfsfix`, `ntfslabel`, and `ntfsresize`.
 
-`nixos/modules/core.nix` enables:
+`hosts/desktop/storage.nix` enables:
 
 ```nix
 boot.supportedFilesystems = [ "ntfs" ];
 ```
 
-On the current kernel this makes NixOS use `ntfs3g` as the mount helper and
-loads the kernel driver. `ntfs3g` is also installed in
-`nixos/modules/desktop.nix` so GParted can see the NTFS format option.
+`modules/apps/gui.nix` installs `ntfs3g` so GParted can create, repair, and
+inspect NTFS volumes. The mounts themselves use the kernel driver.
 
 ## Formatting a drive with GParted
 
@@ -37,7 +38,7 @@ GParted hides NTFS unless `mkntfs` is on its `PATH`. After a rebuild with
 1. **Close and reopen GParted** (a running instance keeps the old `PATH`).
 2. Select the disk, then **Device → Create Partition Table → GPT**.
 3. Right-click the unallocated space → **New**.
-4. Set file system to **ntfs**, give it a label, use the full size.
+4. Set the file system to **ntfs**, give it a label, use the full size.
 5. Click the green checkmark → **Apply**.
 
 Formatting erases the whole disk. Confirm the device and size first.
@@ -89,6 +90,35 @@ After a switch, access the directory once to trigger the mount:
 ls /mnt/external-storage
 findmnt /mnt/external-storage
 ```
+
+## HomeLab directories
+
+All persistent Docker data lives on cold storage:
+
+```text
+/mnt/cold-storage/HomeLab/
+├── unsloth/
+├── comfyui/
+└── n8n/
+```
+
+`storage.nix` creates these with `systemd.tmpfiles.rules`. The leading `-`
+means boot continues if the drive is missing. Do not add ownership options to
+those tmpfiles rules: NTFS ownership comes from the mount, and `chown` on NTFS
+does not behave like a normal Linux filesystem.
+
+### NTFS caveats for containers
+
+Two container workloads are the fragile part of storing data on NTFS:
+
+- **n8n SQLite** — SQLite locking can fail or corrupt on network/foreign
+  filesystems.
+- **ComfyUI `custom_venv`** — Python venvs use symlinks and executable bits
+  that NTFS does not always preserve.
+
+If either misbehaves, move only that directory to a Docker named volume or a
+Btrfs path, then update the bind mount in `nixos/HomeLab/compose.yaml`. Keep
+backups of the n8n data directory and its encryption key.
 
 ## udiskie vs declarative mounts
 
@@ -151,14 +181,14 @@ non-destructive and keeps the data, but back up anything important first:
 ```bash
 sudo umount /mnt/cold-storage
 sudo ntfsresize /dev/sda1
-ls /mnt/cold-storage                                # remount via automount
+ls /mnt/cold-storage                # remount via automount
 ```
 
 Never shrink an NTFS filesystem while it is mounted.
 
 > **Note:** reformatting a drive in Windows (or anywhere else) generates a new
 > UUID and label. If a mount starts failing after booting Windows, run
-> `lsblk -f` and update the UUID in `hosts/desktop/default.nix`.
+> `lsblk -f` and update the UUID in `hosts/desktop/storage.nix`.
 
 ## Troubleshooting
 
@@ -172,6 +202,8 @@ sudo umount /mnt/cold-storage
 sudo ntfsfix /dev/sda1
 ```
 
+`ntfsfix` is not a full repair; Windows `chkdsk` is safer for real corruption.
+
 ### Permission denied
 
 Check the mount options include `uid=1000,gid=100,umask=022`:
@@ -183,10 +215,23 @@ findmnt -no OPTIONS /mnt/cold-storage
 ### Automount does not trigger
 
 ```bash
-systemctl status mnt-games.automount mnt-bulk.automount
+systemctl list-units 'mnt-*.automount'
+systemctl status 'mnt-external\x2dstorage.automount'
 ls /mnt/external-storage
 findmnt /mnt/external-storage
 ```
+
+Systemd escapes the hyphen in `external-storage` as `\x2d` in unit names.
+
+### Containers cannot write to HomeLab data
+
+```bash
+ls -ld /mnt/cold-storage/HomeLab /mnt/cold-storage/HomeLab/comfyui/custom_venv
+findmnt -no OPTIONS /mnt/cold-storage
+```
+
+The NTFS mount must report `uid=1000,gid=100`. If it does not, fix the mount
+options and remount before changing container ownership.
 
 ### `nixos-rebuild switch` fails with "Unit ...mount is masked"
 
@@ -203,16 +248,26 @@ Then retry the switch.
 
 ### Unplug safely
 
+Stop the containers that use the drive first:
+
 ```bash
-udisksctl unmount -b /dev/sdb1
+cd /etc/nixos/HomeLab
+docker compose down
+```
+
+Then:
+
+```bash
+udisksctl unmount -b /dev/sda1
 # or
-sudo umount /mnt/external-storage
+sudo umount /mnt/cold-storage
 ```
 
 ## Safety notes
 
-- Keep backups of the bulk data.
+- Keep backups of the bulk data and the n8n encryption key.
 - Before formatting, verify the device with `lsblk -f` and `df -h`.
 - Reformatting changes the NTFS UUID; update the mount if it stops working.
 - Prefer `nofail` and automount for removable drives so a missing disk cannot
   block boot.
+- Stop Compose before unmounting cold storage.

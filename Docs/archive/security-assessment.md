@@ -1,3 +1,7 @@
+> **Archived — 2026-11-24.** Historical assessment. The firewall is now enabled
+> and SSH refuses passwords, but the rest predates the Docker HomeLab stack.
+> Re-audit before treating it as current.
+
 # Security assessment — 2026-11-20
 
 ## Overall rating

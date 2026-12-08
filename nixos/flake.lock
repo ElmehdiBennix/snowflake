@@ -102,22 +102,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-stable": {
-      "locked": {
-        "lastModified": 1795137884,
-        "narHash": "sha256-iKXCN36qYfBni+3nH4vAd98/kshoIsPB2S9mYWhma30=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "ab5c18fdedfc8f9bbc9d773f10a540790e2787a7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-26.05",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1795085501,
@@ -160,6 +144,23 @@
         "owner": "nixos",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "photogimp": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792894202,
+        "narHash": "sha256-JjK9W59xauzjl88aN1666gCJwUbKurrddFt9rGSMONQ=",
+        "owner": "Diolinux",
+        "repo": "PhotoGIMP",
+        "rev": "fc61a8f4518eaf18659b749e9464ff32b6607739",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Diolinux",
+        "repo": "PhotoGIMP",
+        "rev": "fc61a8f4518eaf18659b749e9464ff32b6607739",
         "type": "github"
       }
     },
@@ -217,7 +218,7 @@
       "inputs": {
         "hermes-agent": "hermes-agent",
         "nixpkgs": "nixpkgs_2",
-        "nixpkgs-stable": "nixpkgs-stable",
+        "photogimp": "photogimp",
         "spicetify-nix": "spicetify-nix",
         "zen-browser": "zen-browser"
       }

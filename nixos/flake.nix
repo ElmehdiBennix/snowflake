@@ -3,37 +3,37 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     hermes-agent.url = "github:NousResearch/hermes-agent";
     spicetify-nix.url = "github:Gerg-L/spicetify-nix";
+
+    # PhotoGIMP is a config overlay, not a flake. Pinned to the commit that
+    # adds GIMP 3.2 support (upstream master, 2026-10-25).
+    photogimp = {
+      url = "github:Diolinux/PhotoGIMP/fc61a8f4518eaf18659b749e9464ff32b6607739";
+      flake = false;
+    };
   };
 
   outputs =
     {
       self,
       nixpkgs,
-      nixpkgs-stable,
       zen-browser,
       hermes-agent,
       spicetify-nix,
+      photogimp,
       ...
     }:
     let
       hostSystem = "x86_64-linux";
-      stable = import nixpkgs-stable {
-        system = hostSystem;
-        config.allowUnfree = true;
-      };
-
-      commonSpecialArgs = {
-        inherit stable zen-browser hermes-agent spicetify-nix;
-      };
     in
     {
       nixosConfigurations.desktop = nixpkgs.lib.nixosSystem {
         system = hostSystem;
-        specialArgs = commonSpecialArgs;
+        specialArgs = {
+          inherit zen-browser spicetify-nix photogimp;
+        };
         modules = [
           ./hosts/desktop/default.nix
           hermes-agent.nixosModules.default
@@ -43,14 +43,7 @@
 
       nixosConfigurations.thinkpad = nixpkgs.lib.nixosSystem {
         system = hostSystem;
-        specialArgs = commonSpecialArgs;
-        modules = [
-          ./hosts/thinkpad/default.nix
-          hermes-agent.nixosModules.default
-        ];
+        modules = [ ./hosts/thinkpad/default.nix ];
       };
-
-      # Explicit stable-package helper. This is not a full NixOS system.
-      packages.${hostSystem}.stable-hello = stable.hello;
     };
 }

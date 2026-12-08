@@ -1,5 +1,6 @@
-# Desktop-only services and applications for device/file integration.
+# Desktop-only services for device and file integration.
 { pkgs, ... }:
+
 {
   # Nautilus/GVFS: Trash, Network, SMB/SFTP, MTP phones, and mount support.
   services.gvfs = {
@@ -24,7 +25,8 @@
     { from = 1714; to = 1764; }
   ];
 
-  # File synchronization and remote networking.
+  # File synchronization and remote networking. These stay native; the
+  # HomeLab services (Unsloth, ComfyUI, n8n) run in Docker.
   services.tailscale.enable = true;
   services.syncthing = {
     enable = true;
@@ -35,20 +37,7 @@
   };
 
   environment.systemPackages = with pkgs; [
-    android-tools
-    bottles
-    ffmpegthumbnailer
-    file-roller
-    kdePackages.kdeconnect-kde
-    nautilus
-    p7zip
-    scrcpy
-    sshfs
-    sushi
     syncthing
     tailscale
-    unrar
-    unzip
-    zip
   ];
 }

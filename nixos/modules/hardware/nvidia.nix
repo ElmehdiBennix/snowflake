@@ -24,6 +24,8 @@
 
   boot.extraModprobeConfig = "options nvidia_drm modeset=1 fbdev=1";
 
-  # Docker/Podman-style container GPU passthrough.
+  # Docker GPU passthrough through CDI. The toolkit generates the
+  # `nvidia.com/gpu` device spec at boot; Compose requests it with
+  # `devices: ["nvidia.com/gpu=all"]`.
   hardware.nvidia-container-toolkit.enable = true;
 }

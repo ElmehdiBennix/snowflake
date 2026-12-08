@@ -1,3 +1,9 @@
+> **Archived — 2026-11-24.** This document describes the removed
+> `nixpkgs-stable` input, the old `nixos/etc/nixos` path, and llama-swap.
+> Current setup uses a plain Docker Compose stack in
+> [`../../nixos/HomeLab`](../../nixos/HomeLab) and a native Hermes service.
+> See [`../homelab-ai-stack.md`](../homelab-ai-stack.md).
+
 # Unstable-first flake, stable fallback, Docker NVIDIA, and Hermes Agent
 
 This system now has a stowed NixOS flake under:

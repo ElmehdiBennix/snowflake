@@ -1,3 +1,8 @@
+> **Archived — 2026-11-24.** This session log describes the old
+> `nixos/modules/desktop.nix` and `nixos/etc/nixos` layout. It is kept for
+> history only. Current setup: [`../homelab-ai-stack.md`](../homelab-ai-stack.md)
+> and [`../../nixos/README.md`](../../nixos/README.md).
+
 # Session log — 2026-11-20
 
 Work done on the NixOS gaming machine: audio fix, config cleanup, Steam/Proton

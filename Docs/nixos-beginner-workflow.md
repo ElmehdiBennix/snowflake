@@ -1,582 +1,435 @@
 # NixOS beginner workflow
 
-This guide explains how this particular system is managed. It assumes you are
-coming from Arch Linux and are used to `pacman`, `yay`, and editable service
-files under `/usr` or `/etc`.
+This guide explains how this machine is managed. It assumes you are coming from
+Arch Linux and are used to `pacman`, `yay`, and editable service files under
+`/usr` or `/etc`.
 
 ---
 
 ## The one NixOS rule
 
-> Permanent configuration belongs in `/etc/nixos`; temporary testing belongs in `nix shell` or `nix run`.
+> Permanent configuration belongs in `/etc/nixos`; temporary testing belongs in
+> `nix shell` or `nix run`.
 
-This machine stores its live NixOS files in:
+Do not install permanent packages with `nix-env`. Do not edit files in
+`/nix/store`. If a change should survive a reboot, it goes in this repository.
+
+---
+
+## Where the configuration lives
+
+The live configuration is a symlink:
 
 ```text
-/home/rambeau/snowflake/nixos/etc/nixos
+/etc/nixos -> /home/rambeau/snowflake/nixos
 ```
 
-That directory is linked into `/etc/nixos`:
-
-```text
-/etc/nixos -> /home/rambeau/snowflake/nixos/etc/nixos
-```
-
-The repository root flake is not the live system configuration. The live system
-is built from:
+So editing `~/snowflake/nixos/...` edits the live configuration immediately.
+The flake root is:
 
 ```text
 /etc/nixos/flake.nix
 /etc/nixos/flake.lock
-/etc/nixos/hardware-configuration.nix
-/etc/nixos/configuration.nix
 ```
 
-When the repository is stowed, only `snowflake/nixos` is linked into `/etc`.
-Changes to the repository copy are therefore also changes to the live config
-because `/etc/nixos` is a symlink.
+There is no `configuration.nix`. The desktop entry point is
+`/etc/nixos/hosts/desktop/default.nix`; it imports the rest.
+
+The ThinkPad entry point is `/etc/nixos/hosts/thinkpad/default.nix`.
+
+---
+
+## Daily loop
+
+```bash
+cd /etc/nixos
+
+# 1. Edit a module or host file.
+
+# 2. Build without touching the running system.
+sudo nixos-rebuild build --flake .#desktop
+
+# 3. Activate.
+sudo nixos-rebuild switch --flake .#desktop
+```
+
+Use `.#thinkpad` on the laptop.
+
+`build` is the cheap safety check: it evaluates the whole configuration and
+builds the system closure, but does not change the bootloader or running
+services. If `build` succeeds, `switch` is very likely to succeed.
+
+To try a configuration until the next reboot:
+
+```bash
+sudo nixos-rebuild test --flake .#desktop
+```
+
+To make it the default boot entry without activating it now:
+
+```bash
+sudo nixos-rebuild boot --flake .#desktop
+```
 
 ---
 
 ## Permanent packages
 
-Do not permanently install a package with `pacman`, `yay`, or `paru`. NixOS has
-no `paru` equivalent workflow.
+Add packages to the module that describes where they belong:
 
-Edit:
+| Kind of package | File |
+| --- | --- |
+| Shell, development, DevOps | `modules/apps/cli.nix` |
+| Graphical desktop apps, themes | `modules/apps/gui.nix` |
+| Steam, gamemode, overlays, streaming | `modules/apps/gaming.nix` |
+| DaVinci Resolve, GIMP, OBS, ffmpeg | `modules/apps/creative.nix` |
+| Shared system tools | `modules/core.nix` |
+| One-machine-only package | `hosts/<name>/default.nix` |
 
-```bash
-sudoedit /etc/nixos/configuration.nix
-```
-
-Add the package under `environment.systemPackages`:
+Example — add a CLI tool:
 
 ```nix
+# modules/apps/cli.nix
 environment.systemPackages = with pkgs; [
-  htop
   ripgrep
-  bat
+  fd
 ];
 ```
 
-Then build and activate:
+Example — add a desktop-only application:
 
-```bash
-cd /etc/nixos
-sudo nixos-rebuild switch --flake .#nixos
+```nix
+# hosts/desktop/apps.nix or modules/apps/gui.nix
+environment.systemPackages = with pkgs; [
+  inkscape
+];
 ```
 
-The configuration name is `nixos`, so `.#nixos` means:
+Then rebuild. The package appears in `/run/current-system/sw/bin` and in your
+shell after the new generation is active.
 
-```text
-flake in current directory
-→ nixosConfigurations.nixos
-```
-
-Do not edit files under `/run/current-system`; those are generated symlinks.
+Do not add the same package to several modules. Nix deduplicates the store
+paths, but duplicated declarations make the config harder to reason about.
 
 ---
 
-## Install a package temporarily
+## Temporary packages
 
-For testing, use `nix shell`:
-
-```bash
-nix shell nixpkgs#htop
-htop
-```
-
-The shell is temporary. Closing it removes the package from the shell's PATH.
-
-Run a package once:
+For a one-off tool, do not edit the config:
 
 ```bash
-nix run nixpkgs#fastfetch
+nix shell nixpkgs#ripgrep
+nix run nixpkgs#jq -- --version
+nix build nixpkgs#hello
 ```
 
-Search for a package:
-
-```bash
-nix search nixpkgs package-name
-```
-
-Examples:
-
-```bash
-nix search nixpkgs ffmpeg
-nix search nixpkgs obs-studio
-nix search nixpkgs speedtest-go
-```
-
-For an interactive package environment:
-
-```bash
-nix shell nixpkgs#ripgrep nixpkgs#fd nixpkgs#jq
-```
-
-Those tools stay temporary unless they are added to
-`environment.systemPackages`.
+These use the flake registry and disappear when the shell exits. If you find
+yourself using the same temporary tool every day, move it into a module.
 
 ---
 
-## Rebuild without switching
+## Updating
 
-Preview and build a configuration without making it active:
-
-```bash
-cd /etc/nixos
-sudo nixos-rebuild build --flake .#nixos
-```
-
-This is useful before a reboot or before switching to a configuration that
-changes the kernel, NVIDIA modules, display manager, or bootloader.
-
-Apply and activate a configuration:
-
-```bash
-sudo nixos-rebuild switch --flake .#nixos
-```
-
-Test an activation without making it the boot default:
-
-```bash
-sudo nixos-rebuild test --flake .#nixos
-```
-
-The distinction matters:
-
-| Command | Activates now | Becomes boot default |
-|---|---:|---:|
-| `build` | No | No |
-| `test` | Yes | No |
-| `switch` | Yes | Yes |
-| `boot` | No | Yes |
-
-For a normal rebuild, use `switch`.
-
----
-
-## Update package inputs
-
-This system is unstable-first. Flake inputs are recorded in `flake.lock`.
-Updating inputs means fetching newer package snapshots; it does not change the
-live system until `nixos-rebuild switch` runs.
-
-Update all inputs:
+Update every flake input:
 
 ```bash
 cd /etc/nixos
 nix flake update
-sudo nixos-rebuild switch --flake .#nixos
 ```
 
-Update only nixpkgs:
+Update one input only:
 
 ```bash
-cd /etc/nixos
-nix flake lock --update-input nixpkgs
-sudo nixos-rebuild switch --flake .#nixos
+nix flake update nixpkgs
+nix flake update hermes-agent
 ```
 
-Update only one application flake:
+Review the lock diff, then build:
 
 ```bash
-nix flake lock --update-input hermes-agent
-nix flake lock --update-input zen-browser
+git diff -- flake.lock
+sudo nixos-rebuild build --flake .#desktop
+sudo nixos-rebuild switch --flake .#desktop
 ```
 
-Update the stable fallback independently:
+`flake.lock` must be committed with the source change. An uncommitted lock file
+is ignored by Nix when the flake is evaluated from a dirty Git tree in some
+commands, which produces confusing “why is it still the old version?” results.
 
-```bash
-nix flake lock --update-input nixpkgs-stable
+### Pinned non-flake inputs
+
+PhotoGIMP is a non-flake input pinned to a commit:
+
+```nix
+photogimp = {
+  url = "github:Diolinux/PhotoGIMP/fc61a8f...";
+  flake = false;
+};
 ```
 
-Safe workflow:
+After changing that URL, run:
 
 ```bash
-cd /etc/nixos
-nix flake update
-sudo nixos-rebuild build --flake .#nixos
-sudo nixos-rebuild switch --flake .#nixos
-```
-
-Build first. Switch second.
-
----
-
-## Switch without changing updates
-
-To activate the exact versions in `flake.lock`:
-
-```bash
-cd /etc/nixos
-sudo nixos-rebuild switch --flake .#nixos
-```
-
-No `nix flake update` is required.
-
-To rebuild the lock-backed system through an absolute path:
-
-```bash
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
-```
-
-This is the simplest command to remember:
-
-```bash
-cd /etc/nixos
-sudo nixos-rebuild switch --flake .#nixos
+nix flake lock
 ```
 
 ---
 
-## Kernel, bootloader, and NVIDIA changes
-
-A reboot is required after changing:
-
-- Linux kernel package
-- NVIDIA driver/module configuration
-- systemd-boot
-- initrd
-- CPU microcode
-- major display-manager changes
-- Docker NVIDIA toolkit configuration
-
-Check the running and booted systems:
-
-```bash
-uname -r
-readlink -f /run/booted-system
-readlink -f /run/current-system
-```
-
-If they differ, reboot:
-
-```bash
-sudo reboot
-```
-
-After a reboot:
-
-```bash
-nvidia-smi
-lsmod | grep nvidia
-```
-
-NVIDIA modules should appear, and `nvidia-smi` should report the RTX 3090.
-
----
-
-## System generations and rollback
+## Rollback
 
 List generations:
 
 ```bash
-nixos-rebuild list-generations
+sudo nix-env --list-generations --profile /nix/var/nix/profiles/system
 ```
 
-Rollback to the previous activated generation:
+Switch to the previous generation:
 
 ```bash
 sudo nixos-rebuild switch --rollback
 ```
 
-At boot time, open the systemd-boot menu and select an older NixOS generation.
-This is useful after:
+Test the previous generation until the next reboot:
 
-- A kernel change fails
-- A NVIDIA driver fails
-- A display manager stops working
-- A package update breaks the desktop
-- A package update breaks Steam or Proton
+```bash
+sudo nixos-rebuild test --rollback
+```
 
-A rollback is usually safer than editing random files to compensate for a bad
-change.
+Rollback changes the running system and the default boot entry. It does not
+delete files you created outside the Nix store.
+
+---
+
+## Reboots
+
+A rebuild does not load a new kernel, NVIDIA driver, or some boot-time
+settings. Reboot after changing:
+
+- `boot.kernelPackages`, kernel modules, or kernel parameters
+- NVIDIA drivers or `hardware.nvidia.*`
+- `hardware.nvidia-container-toolkit.enable`
+- firmware
+- early boot / initrd settings
+- filesystem or swap configuration
+
+For ordinary packages and user services, `switch` is enough.
+
+Check the running kernel:
+
+```bash
+uname -r
+```
+
+Check the kernel the current generation expects:
+
+```bash
+readlink -f /run/current-system/kernel
+```
+
+---
+
+## Channels
+
+This machine uses flakes. Do not run `nix-channel --add` or rely on
+`nixos-` channels. Package versions come from `flake.lock`.
+
+The old `nixpkgs-stable` input and stable fallback package were removed. If you
+need an older package temporarily, use a pinned `nix shell` or add a dedicated
+input deliberately; do not reintroduce a second channel by habit.
 
 ---
 
 ## Services
 
-Permanent services are enabled in `configuration.nix`, not by downloading a
-package and using `systemctl enable` unless the service is user-created.
+There are two kinds of services on this machine.
 
-Examples:
+### Native systemd services
+
+Examples: NetworkManager, PipeWire, greetd, Syncthing, Tailscale, OpenSSH,
+Docker, libvirt, and Hermes Agent.
+
+```bash
+systemctl status hermes-agent
+sudo systemctl restart hermes-agent
+journalctl -u hermes-agent -f
+```
+
+A NixOS service is declared in a module, for example:
 
 ```nix
-services.openssh.enable = true;
-services.pipewire.enable = true;
-programs.steam.enable = true;
-virtualisation.docker.enable = true;
+services.syncthing = {
+  enable = true;
+  user = "rambeau";
+};
 ```
 
-Check a service:
+Do not edit unit files in `/etc/systemd/system`; they will be replaced.
+
+### HomeLab Docker Compose services
+
+Unsloth Studio, ComfyUI, and n8n are **not** NixOS services. They are plain
+Docker Compose containers:
 
 ```bash
-systemctl status sshd
-systemctl status docker
-systemctl status greetd
-systemctl status pipewire
+cd /etc/nixos/HomeLab
+docker compose ps
+docker compose logs -f
+docker compose up -d
+docker compose down
 ```
 
-For user services:
+NixOS only enables Docker, the NVIDIA CDI toolkit, and the data directories. A
+`nixos-rebuild switch` does not start or update these containers.
 
-```bash
-systemctl --user status noctalia
-systemctl --user list-units
-```
-
-View service logs:
-
-```bash
-journalctl -u sshd -b
-journalctl -u docker -b
-journalctl -u greetd -b
-journalctl --user -u niri -b
-```
-
-Restart a service:
-
-```bash
-sudo systemctl restart sshd
-sudo systemctl restart docker
-systemctl --user restart noctalia
-```
+See [`homelab-ai-stack.md`](homelab-ai-stack.md).
 
 ---
 
-## Editing configuration safely
+## Secrets
 
-Open the main file:
+Never put secrets in Nix files. Nix store paths are world-readable.
 
-```bash
-sudoedit /etc/nixos/configuration.nix
-```
+Current secret locations:
 
-Keep the existing comments unless they are wrong or obsolete. The comments in
-this configuration explain why the settings exist.
+| Secret | Location |
+| --- | --- |
+| Compose passwords and n8n key | `/etc/nixos/HomeLab/.env` (gitignored, mode 600) |
+| Hermes Unsloth API key | `/var/lib/hermes/unsloth.env` |
+| Shell/OpenCode Unsloth key | `~/.config/unsloth/env` |
 
-Before switching:
-
-```bash
-nix-instantiate --parse /etc/nixos/configuration.nix >/dev/null
-sudo nixos-rebuild build --flake /etc/nixos#nixos
-```
-
-The parser catches syntax errors. The build catches module and package errors.
-
-Format Nix files:
-
-```bash
-nix fmt /etc/nixos
-```
-
-The formatter is not always installed by default; install `nixfmt` temporarily
-with:
-
-```bash
-nix shell nixpkgs#nixfmt
-nixfmt /etc/nixos/configuration.nix
-```
-
----
-
-## Installing and updating applications
-
-Permanent application example:
+The Hermes unit loads its file with:
 
 ```nix
-environment.systemPackages = with pkgs; [
-  obs-studio
-  foliate
-  swayimg
-  qpwgraph
-];
+serviceConfig.EnvironmentFile = [ "-/var/lib/hermes/unsloth.env" ];
 ```
 
-Add it, then:
+The leading `-` lets the unit start before the file exists. Hermes requests
+fail until a valid key is written.
 
-```bash
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
-```
-
-Temporary application example:
-
-```bash
-nix shell nixpkgs#gimp
-
-gimp
-```
-
-Do not install a package into the system if it is only needed for one test.
+For a new secret, prefer a runtime file or a secret manager over
+`environment.systemPackages` or `environment.variables`.
 
 ---
 
-## Stable fallback
+## Inspecting options
 
-This flake keeps a stable nixpkgs input named `nixpkgs-stable`.
+Use the official option search first:
 
-In `configuration.nix`, the stable alias is:
+- <https://search.nixos.org/options>
+- <https://search.nixos.org/packages>
+
+For local inspection:
+
+```bash
+nixos-option services.openssh
+nixos-option hardware.nvidia
+```
+
+If `nixos-option` is unavailable, evaluate the option directly:
+
+```bash
+nix eval --raw .#nixosConfigurations.desktop.config.networking.hostName
+```
+
+---
+
+## Garbage collection
+
+The shared module enables weekly garbage collection and keeps 14 days of
+history:
 
 ```nix
-stable
+nix.gc = {
+  automatic = true;
+  dates = "weekly";
+  options = "--delete-older-than 14d";
+};
 ```
 
-A stable package can be selected individually:
+Manual cleanup:
 
-```nix
-environment.systemPackages = with pkgs; [
-  bat
-  stable.neovim
-];
+```bash
+sudo nix-collect-garbage --delete-older-than 14d
 ```
 
-This is useful only when a specific package regresses on unstable. It does not
-currently build a full stable NixOS system; it is an explicit stable-package
-fallback.
+Deleting old generations removes your rollback targets. Keep at least the last
+known-good generation.
 
 ---
 
-## Standard desktop workflow
+## Common problems
 
-Typical package change:
+### “Path ... is not tracked by Git”
+
+Flakes only see files tracked by Git. For a new file, either commit it or mark
+it intent-to-add:
 
 ```bash
-sudoedit /etc/nixos/configuration.nix
-cd /etc/nixos
-sudo nixos-rebuild build --flake .#nixos
-sudo nixos-rebuild switch --flake .#nixos
+git add -N nixos/hosts/desktop/new-file.nix
 ```
 
-Typical update:
+Then rebuild.
+
+### Evaluation error in a module
+
+Read the first error, not the last stack frame. Common causes:
+
+- a missing `;`
+- an option that does not exist in this nixpkgs version
+- a package renamed or removed
+- importing a desktop-only module on the ThinkPad
+
+Check the option on <https://search.nixos.org/options> before guessing.
+
+### Build succeeds, switch fails
+
+Usually a runtime conflict: a port in use, a mount that cannot be activated, or
+a service that fails to start. The switch output names the failing unit.
 
 ```bash
-cd /etc/nixos
-nix flake update
-sudo nixos-rebuild build --flake .#nixos
-sudo nixos-rebuild switch --flake .#nixos
+systemctl --failed
+journalctl -xe
 ```
 
-If kernel or NVIDIA changed:
+### NVIDIA or Docker GPU stopped working
+
+Reboot after changing NVIDIA or `hardware.nvidia-container-toolkit.enable`,
+then:
 
 ```bash
-sudo reboot
-```
-
-If something breaks:
-
-```bash
-sudo nixos-rebuild switch --rollback
-```
-
----
-
-## Channel migration
-
-The system may still contain old Nix channels. Channels are separate from
-flakes and are only needed for `<nixpkgs>` imports.
-
-List channels:
-
-```bash
-nix-channel --list
-```
-
-Update channels:
-
-```bash
-sudo nix-channel --update
-nix-channel --update
-```
-
-The preferred workflow is now the flake. Once all imports are gone,
-channel configuration can be removed.
-
-Remove a channel:
-
-```bash
-sudo nix-channel --remove nixos
-sudo nix-channel --remove nixos-unstable
-nix-channel --remove nixos
-nix-channel --remove nixos-unstable
-```
-
-Do not remove channels until the flake build and switch have been verified.
-
----
-
-## Useful daily commands
-
-```bash
-# Edit the live configuration
-sudoedit /etc/nixos/configuration.nix
-
-# Update flake inputs
-cd /etc/nixos && nix flake update
-
-# Preview
-sudo nixos-rebuild build --flake /etc/nixos#nixos
-
-# Apply
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
-
-# Roll back
-sudo nixos-rebuild switch --rollback
-
-# Search
-nix search nixpkgs htop
-
-# Temporary shell
-nix shell nixpkgs#gdu nixpkgs#ripgrep
-
-# Run once
-nix run nixpkgs#fastfetch
-
-# List generations
-nixos-rebuild list-generations
-
-# Verify GPU
 nvidia-smi
+docker run --rm --device nvidia.com/gpu=all \
+  nvidia/cuda:12.9.1-base-ubuntu24.04 nvidia-smi
+```
 
-# Verify Docker GPU
-sudo docker run --rm --gpus all nvidia/cuda:12.9.1-base-ubuntu24.04 nvidia-smi
+### Cold storage is missing
 
-# Verify NVIDIA Docker config
-systemctl status nvidia-container-toolkit-cdi-generator
+The mounts use `nofail`, so boot still succeeds. HomeLab containers may fail
+until the drive is back. Reconnect it, then:
+
+```bash
+ls /mnt/cold-storage/HomeLab
+cd /etc/nixos/HomeLab && docker compose up -d
+```
+
+### You need the old generation at boot
+
+At the systemd-boot menu, choose an older NixOS generation. After booting it,
+make it permanent with:
+
+```bash
+sudo /run/current-system/bin/switch-to-configuration boot
 ```
 
 ---
 
-## The shortest memory aid
+## Safety checklist
 
-Permanent package/config change:
-
-```bash
-sudoedit /etc/nixos/configuration.nix
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
-```
-
-Update everything:
-
-```bash
-cd /etc/nixos
-nix flake update
-sudo nixos-rebuild switch --flake /etc/nixos#nixos
-```
-
-Temporary package:
-
-```bash
-nix shell nixpkgs#package-name
-```
-
-Bad rebuild:
-
-```bash
-sudo nixos-rebuild switch --rollback
-```
-
-Reboot after kernel, NVIDIA, bootloader, or display-manager changes:
-
-```bash
-sudo reboot
-```
+- Edit files under `~/snowflake/nixos`, not `/nix/store`.
+- Run `nixos-rebuild build` before `switch` when the change is non-trivial.
+- Commit `flake.lock` with `flake.nix`.
+- Keep hardware scans machine-specific.
+- Do not put secrets in Nix files.
+- Reboot after kernel, NVIDIA, or Docker GPU changes.
+- Keep a known-good generation for rollback.
+- Stop Compose before unmounting cold storage.
